@@ -1,0 +1,11 @@
+﻿query_id,ingredients,scenario,synonym_sensitive,status
+Q01,egg; tomato; green onion,冰箱剩蛋、番茄、蔥的常見情境,yes,draft
+Q02,chicken breast; garlic; soy sauce; rice,下班後簡單的雞肉主餐,no,draft
+Q03,tofu; broccoli; carrot; ginger,素食,no,draft
+Q04,prawn; garlic; lemon; butter,海鮮，用英式說法 prawn,yes,draft
+Q05,aubergine; courgette; tomato; onion,英式蔬菜名,yes,draft
+Q06,potato; egg,食材很少（2 樣）,no,draft
+Q07,ground beef; onion; garlic; tomato; bell pepper; cheese; tortilla; black bean,食材很多（8 樣）,no,draft
+Q08,Tomatoes; EGGS; onions,大小寫與複數變化,no,draft
+Q09,flour; sugar; butter; egg; milk,烘焙食材，看會不會把甜點當晚餐推薦,no,draft
+Q10,kimchi; pork belly; gochujang,冷門食材，看資料不足時的表現,no,draft

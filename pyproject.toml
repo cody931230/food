@@ -1,0 +1,4 @@
+# 只放 pytest 設定：讓直接執行 `pytest` 也找得到 recipe_finder 套件
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

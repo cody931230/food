@@ -1,0 +1,5 @@
+# 需要 Python 3.11 以上（Streamlit 1.68 的最低需求）
+# 安裝成功後執行：pip freeze > requirements-lock.txt
+streamlit
+pandas
+pytest

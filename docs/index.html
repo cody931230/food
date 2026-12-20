@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>今晚煮什麼？</title>
+<meta name="claude:search" content="食材配方推薦工具的網頁版：輸入手邊的中文或英文食材名稱，依吻合程度排出 13,488 道 Epicurious 食譜，並列出每道還缺哪些食材。可切換同義詞表、常備品，以及 Jaccard 與覆蓋率兩種排序方式，附期末專案 DEMO 片段的快捷按鈕。番茄紅標題列、白底結果卡片，用綠色與紅色標籤標出已有與還缺的食材。類似冰箱剩食推薦、食譜搜尋。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1311);--ink:light-dark(#1f1714,#f5ede9);--mute:light-dark(#6a5c56,#bcaea7);--line:light-dark(#ebdfd9,#3c2e29);--card:light-dark(#fff,#231916);--band:light-dark(#b42a19,#6b1c10);--tomato:light-dark(#c8321e,#ff7a61);--basil:light-dark(#2a6630,#9bd896);--basil-bg:light-dark(#e4f1e1,#1d3321);--need:light-dark(#952514,#ffb5a5);--need-bg:light-dark(#fde4de,#3f1b14);--yolk:#f6b800;--on-tomato:light-dark(#fff,#1f0f0b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--yolk);outline-offset:2px}
+.chip{display:inline-block;padding:1px 10px;border-radius:999px;font-size:14px;line-height:1.8}
+.small{color:var(--mute);font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+<style>
+.hero{background:var(--band);color:#fff}
+.hero h1{font-size:clamp(34px,5vw,52px);line-height:1.05;font-weight:900;margin:0 0 12px}
+.hero p{margin:0;max-width:62ch;font-size:17px}
+</style>
+<div class="wrap">
+<h1>今晚煮什麼？</h1>
+<p>輸入手邊的食材（中文或英文），依吻合程度排出食譜，並列出每道還缺什麼。</p>
+</div>
+</header>
+
+<main class="band">
+<style>
+.app{display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:880px){.app{grid-template-columns:minmax(0,360px) minmax(0,1fr)}}
+.panel{display:grid;gap:20px;align-content:start}
+.t{display:block;font-weight:700;margin-bottom:6px}
+textarea{width:100%;min-height:116px;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--card);font-size:16px;line-height:1.5;resize:vertical}
+textarea:focus{border-color:var(--tomato);outline:none}
+.demos{display:flex;flex-wrap:wrap;gap:8px}
+.demos button{min-height:44px;padding:6px 14px;border:1.5px solid var(--line);border-radius:999px;background:var(--card);cursor:pointer}
+.demos button:hover{border-color:var(--tomato)}
+.demos button[aria-pressed=true]{background:var(--tomato);border-color:var(--tomato);color:var(--on-tomato)}
+#hint{margin:8px 0 0;color:var(--mute);font-size:14px}
+.sw{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+.sw input{appearance:none;width:46px;height:26px;margin:0;border-radius:13px;background:var(--line);position:relative;flex:none;cursor:pointer;transition:background .15s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0005;transition:transform .15s}
+.sw input:checked{background:var(--tomato)}
+.sw input:checked::after{transform:translateX(20px)}
+fieldset{border:0;margin:0;padding:0}
+legend{font-weight:700;padding:0;margin-bottom:2px}
+.opt{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.opt input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--tomato)}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--tomato)}
+</style>
+<div class="wrap app">
+<section class="panel" aria-label="輸入與設定">
+<div>
+<label class="t" for="pantry">手邊有的食材（中文或英文，用逗號、頓號或換行分隔）</label>
+<textarea id="pantry" placeholder="番茄、雞蛋、青蔥，或 egg, tomato, green onion" spellcheck="false" autocomplete="off"></textarea>
+</div>
+<div>
+<span class="t" id="demos-label">DEMO 片段</span>
+<div class="demos" role="group" aria-labelledby="demos-label">
+<button type="button" id="demo1">① 主流程</button>
+<button type="button" id="demo2">② 亂打也看得懂</button>
+<button type="button" id="demo3">③ 同義詞開關</button>
+<button type="button" id="demo4">④ 排序方式</button>
+<button type="button" id="demo5">備用：炒飯</button>
+<button type="button" id="demo6">中文輸入</button>
+</div>
+<p id="hint" aria-live="polite"></p>
+</div>
+<div>
+<label class="sw"><input type="checkbox" role="switch" id="syn" checked>使用同義詞表</label>
+<label class="sw"><input type="checkbox" role="switch" id="staples" checked>假設常備品（鹽、胡椒、水）都有</label>
+</div>
+<fieldset>
+<legend>排序方式</legend>
+<label class="opt"><input type="radio" name="method" id="m-jaccard" value="jaccard" checked>Jaccard（也看用掉多少手邊食材）</label>
+<label class="opt"><input type="radio" name="method" id="m-coverage" value="coverage">覆蓋率（只看食譜備齊多少）</label>
+</fieldset>
+<div>
+<label class="t" for="topk">顯示幾道：<output id="topk-out" for="topk">5</output></label>
+<input type="range" id="topk" min="1" max="20" value="5">
+</div>
+</section>
+
+<section aria-label="結果">
+<style>
+#status{padding:16px;border:1.5px dashed var(--line);border-radius:12px;color:var(--mute)}
+#status[hidden]{display:none}
+.prog{height:8px;margin-top:10px;border-radius:4px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--tomato)}
+#understood{margin:0;font-size:17px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#understood .chip{background:var(--line)}
+.chip small{font-size:13px;margin-left:5px;opacity:.85}
+#unknown{margin:4px 0 0;color:var(--need)}
+#mapped{margin:4px 0 0}
+#summary{margin:10px 0 16px;color:var(--mute);font-size:15px}
+#results{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding:18px;border:1.5px solid var(--line);border-radius:14px;background:var(--card)}
+.rank{width:40px;height:40px;border-radius:50%;background:var(--yolk);color:#2b1e00;display:grid;place-items:center;font-weight:900;font-size:18px}
+.card h3{margin:4px 0 10px;font-size:20px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:5px;background:var(--tomato)}
+.score{margin:6px 0 8px;font-size:14px;color:var(--mute)}
+.score b{color:var(--ink);font-size:16px}
+.row{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag{font-weight:700;font-size:14px;margin-right:2px}
+.have{background:var(--basil-bg);color:var(--basil)}
+.need{background:var(--need-bg);color:var(--need)}
+.done{color:var(--basil);font-weight:700}
+</style>
+<div id="status" role="status">載入食譜資料…<div class="prog"><i id="prog"></i></div></div>
+<p id="understood"></p>
+<p id="mapped" class="small"></p>
+<p id="unknown" class="small"></p>
+<p id="summary" aria-live="polite"></p>
+<ol id="results"></ol>
+</section>
+</div>
+</main>
+
+<script>
+// ===== 資料 開始 =====
+// 同義詞表（data/synonyms.csv 的 canonical, alias）與常備品（data/pantry_staples.txt）
+const SYNONYM_ROWS = [
+  ["scallion", "green onion"],
+  ["scallion", "spring onion"],
+  ["cilantro", "coriander leaf"],
+  ["eggplant", "aubergine"],
+  ["zucchini", "courgette"],
+  ["bell pepper", "capsicum"],
+  ["chickpea", "garbanzo bean"],
+  ["arugula", "rocket"],
+  ["shrimp", "prawn"],
+  ["ground beef", "beef mince"],
+  ["powdered sugar", "confectioners sugar"],
+  ["powdered sugar", "icing sugar"],
+  ["baking soda", "bicarbonate of soda"],
+  ["romaine lettuce", "cos lettuce"],
+  ["snow pea", "mangetout"],
+];
+const STAPLES = ["salt", "sea salt", "black pepper", "pepper", "water", "salt and pepper", "salt and black pepper", "sea salt and black pepper", "sea salt and pepper"];
+// 中文 → 英文食材名稱對照（網頁版才有；值都是資料集裡實際出現的正規化名稱）
+const ZH = {"鹽": "salt", "食鹽": "salt", "海鹽": "sea salt", "胡椒": "black pepper", "黑胡椒": "black pepper", "胡椒粉": "black pepper", "黑胡椒粉": "black pepper", "白胡椒": "white pepper", "白胡椒粉": "white pepper", "糖": "sugar", "砂糖": "sugar", "白糖": "sugar", "細砂糖": "sugar", "紅糖": "brown sugar", "黑糖": "brown sugar", "二砂": "brown sugar", "糖粉": "powdered sugar", "水": "water", "清水": "water", "冰塊": "ice", "蛋": "egg", "雞蛋": "egg", "蛋黃": "egg yolk", "蛋白": "egg white", "橄欖油": "olive oil", "沙拉油": "vegetable oil", "植物油": "vegetable oil", "食用油": "vegetable oil", "麻油": "sesame oil", "香油": "sesame oil", "芝麻油": "sesame oil", "芥花油": "canola oil", "花生油": "peanut oil", "椰子油": "coconut oil", "奶油": "butter", "無鹽奶油": "butter", "鮮奶油": "heavy cream", "牛奶": "milk", "鮮奶": "milk", "優格": "yogurt", "優酪乳": "yogurt", "希臘優格": "greek yogurt", "酸奶油": "sour cream", "奶油乳酪": "cream cheese", "帕瑪森": "parmesan", "帕瑪森起司": "parmesan", "莫札瑞拉": "mozzarella", "莫札瑞拉起司": "mozzarella", "菲達": "feta", "菲達起司": "feta", "切達": "sharp cheddar cheese", "切達起司": "sharp cheddar cheese", "瑞可塔": "ricotta", "羊奶起司": "goat cheese", "麵粉": "flour", "中筋麵粉": "flour", "低筋麵粉": "cake flour", "高筋麵粉": "bread flour", "全麥麵粉": "wholewheat flour", "太白粉": "cornstarch", "玉米粉": "cornstarch", "玉米澱粉": "cornstarch", "泡打粉": "baking powder", "小蘇打": "baking soda", "小蘇打粉": "baking soda", "酵母": "active yeast", "乾酵母": "active yeast", "香草精": "vanilla extract", "可可粉": "cocoa powder", "巧克力": "chocolate", "白巧克力": "white chocolate", "蜂蜜": "honey", "楓糖漿": "maple syrup", "洋蔥": "onion", "紫洋蔥": "red onion", "紅洋蔥": "red onion", "紅蔥頭": "shallot", "蒜": "garlic", "大蒜": "garlic", "蒜頭": "garlic", "蒜粉": "garlic powder", "薑": "ginger", "生薑": "ginger", "老薑": "ginger", "蔥": "scallion", "青蔥": "scallion", "韭菜": "chive", "細香蔥": "chive", "九層塔": "basil", "羅勒": "basil", "香菜": "cilantro", "芫荽": "cilantro", "巴西里": "parsley", "洋香菜": "parsley", "薄荷": "mint", "迷迭香": "rosemary", "百里香": "thyme", "月桂葉": "bay leaf", "蒔蘿": "dill", "奧勒岡": "oregano", "鼠尾草": "sage", "檸檬": "lemon", "檸檬汁": "lemon juice", "檸檬皮": "lemon zest", "萊姆": "lime", "萊姆汁": "lime juice", "柳橙": "orange", "柳丁": "orange", "橘子": "orange", "柳橙汁": "orange juice", "柳丁汁": "orange juice", "番茄": "tomato", "蕃茄": "tomato", "西紅柿": "tomato", "小番茄": "cherry tomato", "番茄糊": "tomato paste", "番茄醬": "ketchup", "紅蘿蔔": "carrot", "胡蘿蔔": "carrot", "馬鈴薯": "potato", "洋芋": "potato", "地瓜": "sweet potato", "番薯": "sweet potato", "高麗菜": "green cabbage", "甘藍": "green cabbage", "大白菜": "napa cabbage", "白菜": "napa cabbage", "紫高麗菜": "red cabbage", "青江菜": "bok choy", "小白菜": "bok choy", "菠菜": "spinach", "羽衣甘藍": "kale", "芝麻葉": "arugula", "花椰菜": "broccoli", "青花菜": "broccoli", "綠花椰": "broccoli", "白花椰菜": "cauliflower", "白花椰": "cauliflower", "玉米": "corn", "小黃瓜": "cucumber", "黃瓜": "cucumber", "茄子": "eggplant", "櫛瓜": "zucchini", "南瓜": "pumpkin", "蘑菇": "mushroom", "香菇": "shiitake mushroom", "甜椒": "bell pepper", "彩椒": "bell pepper", "紅椒": "red bell pepper", "紅甜椒": "red bell pepper", "青椒": "green bell pepper", "黃椒": "yellow bell pepper", "黃甜椒": "yellow bell pepper", "辣椒": "red chile", "紅辣椒": "red chile", "辣椒粉": "chili powder", "紅椒粉": "paprika", "豌豆": "pea", "四季豆": "green bean", "甜豆": "sugar snap pea", "蘆筍": "asparagus", "芹菜": "celery", "西洋芹": "celery", "蘿蔔": "radish", "白蘿蔔": "radish", "甜菜根": "beet", "酪梨": "avocado", "蒜苗": "leek", "大蔥": "leek", "蝦": "shrimp", "蝦子": "shrimp", "蝦仁": "shrimp", "鮭魚": "salmon", "干貝": "sea scallop", "扇貝": "sea scallop", "淡菜": "mussel", "培根": "bacon", "雞肉": "chicken", "雞": "chicken", "雞胸肉": "chicken breast", "雞胸": "chicken breast", "雞腿": "chicken thigh", "雞腿肉": "chicken thigh", "雞翅": "chicken wing", "豬絞肉": "ground pork", "牛絞肉": "ground beef", "絞肉": "ground beef", "火雞": "turkey", "豬里肌": "pork tenderloin", "豬肩肉": "pork shoulder", "羊絞肉": "ground lamb", "義大利麵": "pasta", "米": "rice", "白米": "rice", "白飯": "rice", "長米": "long grain white rice", "泰國米": "long grain white rice", "燕麥": "old fashioned oat", "藜麥": "quinoa", "麵包粉": "panko", "麵包屑": "panko", "法國麵包": "baguette", "墨西哥餅皮": "corn tortilla", "玉米餅": "corn tortilla", "麵粉餅皮": "flour tortilla", "醬油": "soy sauce", "魚露": "fish sauce", "蠔油": "oyster sauce", "海鮮醬": "hoisin sauce", "味噌": "white miso", "味醂": "mirin", "米醋": "rice vinegar", "白醋": "distilled white vinegar", "紅酒醋": "red wine vinegar", "白酒醋": "white wine vinegar", "蘋果醋": "apple cider vinegar", "巴薩米克醋": "balsamic vinegar", "義大利香醋": "balsamic vinegar", "美乃滋": "mayonnaise", "芥末": "mustard", "黃芥末": "mustard", "第戎芥末": "dijon mustard", "是拉差": "sriracha", "是拉差辣醬": "sriracha", "辣醬": "hot sauce", "芝麻醬": "tahini", "花生醬": "creamy peanut butter", "椰奶": "coconut milk", "雞高湯": "chicken broth", "蔬菜高湯": "vegetable broth", "牛高湯": "beef broth", "白酒": "white wine", "紅酒": "red wine", "咖哩粉": "curry powder", "肉桂": "cinnamon", "肉桂粉": "cinnamon", "肉豆蔻": "nutmeg", "孜然": "cumin", "薑黃": "turmeric", "八角": "star anise", "丁香": "clove", "芝麻": "sesame seed", "白芝麻": "sesame seed", "黑芝麻": "black sesame seed", "花生": "peanut", "核桃": "walnut", "杏仁": "almond", "腰果": "cashew", "開心果": "pistachio", "松子": "pine nut", "胡桃": "pecan", "碧根果": "pecan", "椰子": "coconut", "鷹嘴豆": "chickpea", "黑豆": "black bean", "白腰豆": "cannellini bean", "葡萄乾": "raisin", "草莓": "strawberry", "藍莓": "blueberry", "覆盆子": "raspberry", "香蕉": "banana", "蘋果": "apple", "芒果": "mango", "鳳梨": "pineapple", "水蜜桃": "peach", "桃子": "peach", "櫻桃": "cherry", "蔓越莓": "cranberry", "無花果": "fig", "西洋梨": "plum", "李子": "plum", "側腹牛排": "flank steak", "豬五花": "pork belly", "五花肉": "pork belly", "泡菜": "kimchi", "韓式泡菜": "kimchi", "牛肉": "beef", "豬肉": "pork", "豆芽": "bean sprout", "豆芽菜": "bean sprout", "魷魚": "squid", "花枝": "squid", "鱈魚": "cod", "鴨胸": "duck breast", "火腿": "ham", "香腸": "sausage", "羊肉": "lamb", "鮪魚": "tuna", "蛤蜊": "clam", "蛤蠣": "clam", "秋葵": "okra", "毛豆": "edamame", "起司": "cheese", "乳酪": "cheese", "麵包": "bread", "吐司": "bread", "醋": "vinegar", "牛排": "steak", "米酒": "rice wine", "豆腐": "firm tofu", "板豆腐": "firm tofu", "嫩豆腐": "silken tofu", "麵": "egg noodle", "麵條": "egg noodle", "雞蛋麵": "egg noodle", "拉麵": "ramen noodle", "烏龍麵": "udon noodle", "蕎麥麵": "soba noodle", "米粉": "rice noodle", "河粉": "rice noodle", "螃蟹": "crabmeat", "蟹肉": "crabmeat", "海苔": "nori sheet", "韓式辣醬": "gochujang", "清酒": "sake", "鮭魚排": "salmon fillet"};
+// recipes.json 的位元組數（載入進度條用）；每行一道：[recipe_id, title, [正規化食材…]]
+const RECIPES_BYTES = 2696489;
+// ===== 資料 結束 =====
+</script>
+<script>
+// ===== 比對邏輯 開始 =====
+// 逐行移植自 recipe_finder/normalize.py（正規化第 2 版）與 recipe_finder/matcher.py。
+// 規則以 Python 版為準：要改規則，先改 wiki 規格頁、測試與 Python 程式，再同步到這裡。
+// JS 與 Python 正則不同的地方（以 Python 3.13 逐字元比對過）：
+// - JS 的 \w、\d、\b 只認 ASCII；Python 認 Unicode → 改用 \p{L}\p{N}_、\p{Nd} 與前後查看。
+// - Python 的 \s、str.split()、str.strip() 用同一組空白字元，和 JS 的 \s 不同 → 用 SP 明列。
+// - Python 的 . 只排除 \n → 用 [^\n]。
+// - JS 沒有 unicodedata.combining() → 用 \p{Mn}；只在泰文、印度系等文字有差異，本系統只收英文。
+const RF = (() => {
+  "use strict";
+  const SP = "\\t\\n\\v\\f\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+  const W = "\\p{L}\\p{N}_";
+  const B0 = `(?<![${W}])`; // Python 的 \b，用在字首
+  const B1 = `(?![${W}])`; // Python 的 \b，用在字尾
+  const re = (src, flags = "") => new RegExp(src, "u" + flags);
+  const alternatives = (list) =>
+    [...list].sort((a, b) => b.length - a.length).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const SPACES = re(`[${SP}]+`);
+  const split = (s) => s.split(SPACES).filter(Boolean); // str.split()
+  const EDGES = re(`^[${SP}]+|[${SP}]+$`, "g");
+  const strip = (s) => s.replace(EDGES, ""); // str.strip()
+
+  const UNITS = [
+    "cup", "c", "tablespoon", "tbsp", "tbs", "teaspoon", "tsp", "ounce", "oz", "pound", "lb",
+    "gram", "g", "kilogram", "kg", "milliliter", "ml", "liter", "l", "quart", "qt", "pint", "pt",
+    "pinch", "dash", "can", "package", "pkg", "stick", "slice", "bunch", "head", "sprig", "handful",
+    "piece", "ear", "link", "inch", "sheet", "rack",
+  ];
+  const UNIT_FORMS = new Set([
+    ...UNITS,
+    ...UNITS.map((u) => u + "s"),
+    ...UNITS.filter((u) => u.endsWith("ch") || u.endsWith("sh")).map((u) => u + "es"),
+  ]);
+  const QUANTITY_WORDS = new Set([
+    "a", "an", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+  ]);
+  const DESCRIPTORS = [
+    "fresh", "freshly", "chopped", "minced", "diced", "sliced", "grated", "shredded", "crushed",
+    "peeled", "softened", "melted", "large", "medium", "small", "finely", "coarsely", "thinly",
+    "roughly", "lightly", "firmly", "packed", "divided", "boneless", "skinless", "generous",
+    "husked", "drained", "room temperature",
+  ];
+  const MODIFIERS = [
+    "kosher", "coarse", "fine", "flaky", "unsalted", "salted", "extra virgin", "all purpose",
+    "unbleached", "granulated", "pure", "unsweetened", "unseasoned", "whole", "baby", "light",
+    "dark", "dry", "dried", "toasted", "chilled", "cold", "cool", "warm", "frozen", "thawed",
+    "canned", "ripe", "raw", "cooked", "plain", "lean", "regular", "natural", "organic",
+    "low sodium", "reduced sodium", "low salt", "nonfat", "low fat", "lowfat", "fat free",
+    "reduced fat", "part skim", "skim", "flat leaf", "high quality", "good quality",
+    "oil packed", "salt packed", "firm ripe", "fine quality", "medium size", "medium sized",
+    "extra large", "well chilled", "dry roasted", "all natural", "ice cold", "hard cooked", "hard boiled",
+  ];
+  const DROP_WORDS = new Set([...DESCRIPTORS, ...MODIFIERS]);
+  const GROUND_MEATS = new Set(["beef", "pork", "turkey", "chicken", "lamb", "veal", "bison", "meat", "sausage"]);
+  const HERBS = new Set([
+    "basil", "mint", "parsley", "cilantro", "thyme", "sage", "tarragon", "oregano", "rosemary",
+    "dill", "chervil", "marjoram", "lettuce", "spinach",
+  ]);
+  const HERB_PARTS = new Set(["leaf", "leaves", "sprig", "sprigs", "stem", "stems"]);
+  const CLOVES = new Set(["clove", "cloves"]);
+  const EQUIPMENT = new Set([
+    "thermometer", "pan", "skillet", "mold", "processor", "blender", "mixer", "pestle", "twine",
+    "string", "foil", "skewer", "ramekin", "cheesecloth", "mandoline", "grinder", "spatula",
+    "whisk", "cutter", "liner", "dish", "tin", "sieve", "strainer", "colander",
+  ]);
+  const SKIPPED_LABELS = new Set([
+    "equipment", "special equipment", "special equpment", "ingredient info",
+    "garnish", "garnishes", "accompaniment", "accompaniments", "optional", "optional garnish", "to serve",
+  ]);
+  const UNCOUNTABLE = new Set(["molasses", "hummus", "couscous", "asparagus", "citrus", "grits"]);
+  const IRREGULAR_PLURALS = new Map([
+    ["leaves", "leaf"], ["loaves", "loaf"], ["halves", "half"],
+    ["cookies", "cookie"], ["brownies", "brownie"], ["pies", "pie"],
+  ]);
+  const PLURAL_ES = ["ches", "shes", "sses", "xes", "zes", "oes"];
+  const EDGE_WORDS = new Set(["and", "or", "of"]);
+
+  const FRACTIONS = "½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞";
+  const QUANTITY = re(`^[\\p{Nd}${FRACTIONS}][\\p{Nd}${FRACTIONS}./\\-–]*$`);
+  const QUANTITY_WITH_UNIT = re(
+    `^[\\p{Nd}${FRACTIONS}][\\p{Nd}${FRACTIONS}./]*-?(?:${alternatives(UNIT_FORMS)})(?:-[a-z]+)*\\.?$`
+  );
+  const REWRITES = [
+    [re(`${B0}(sun|freeze)[- ]dried${B1}`, "g"), "$1dried"],
+    [re(`${B0}whole[- ](wheat|grain)${B1}`, "g"), "whole$1"],
+    [re(`${B0}medium[- ]grain${B1}`, "g"), "mediumgrain"],
+    [re(`${B0}baby[- ]back${B1}`, "g"), "babyback"],
+    [re(`${B0}whole[- ]milk[${SP}]+(?!(?:plus|or|with|for|such|and|to)${B1})(?=[a-z])`, "g"), ""],
+  ];
+  const LABEL = re(`^([a-z][a-z ]{2,30}):[${SP}]*([^\\n]*)$`);
+  const OPTIONAL = re(`${B0}optional${B1}`);
+  const PARENTHESES = re("\\([^)]*\\)", "g");
+  const TO_TASTE = re(`${B0}to taste${B1}`, "g");
+  const SEGMENTS = re("[,;]");
+  const CUT = re(`${B0}(?:plus|such as|with|for)${B1}`);
+  const OR = re(`${B0}or${B1}`);
+  const APOSTROPHES = re("['’`´]", "g");
+  const PUNCTUATION = re(`[^${W}${SP}]`, "g");
+  const DROP = re(`${B0}(?:${alternatives(DROP_WORDS)})${B1}`, "g");
+  const USER_SEPARATORS = re("[,;\\n，；、]");
+  const COMBINING = re("\\p{Mn}", "g");
+
+  const isQuantity = (t) => QUANTITY.test(t) || QUANTITY_WITH_UNIT.test(t) || QUANTITY_WORDS.has(t);
+
+  // 去掉開頭的數量、單位、描述詞與修飾詞，以及連接數量的 to／plus；再去掉開頭的 of
+  function dropLeadingMeasure(tokens) {
+    let i = 0;
+    while (i < tokens.length) {
+      const token = tokens[i];
+      const word = token.replace(/\.+$/u, "");
+      const following = i + 1 < tokens.length ? tokens[i + 1] : "";
+      if (
+        isQuantity(token) ||
+        UNIT_FORMS.has(word) ||
+        DROP_WORDS.has(word) ||
+        ((word === "to" || word === "plus") && isQuantity(following)) ||
+        (CLOVES.has(word) && tokens.slice(i + 1).includes("garlic"))
+      ) i += 1;
+      else break;
+    }
+    const rest = tokens.slice(i);
+    return rest[0] === "of" ? rest.slice(1) : rest;
+  }
+
+  // ground（後面不是絞肉）、garlic 旁的 clove、香草後面的 leaf／sprig／stem 都要去掉
+  function isPartOrFormWord(tokens, i) {
+    const token = tokens[i];
+    const previous = i > 0 ? tokens[i - 1] : "";
+    const following = i + 1 < tokens.length ? tokens[i + 1] : "";
+    if (token === "ground") return !GROUND_MEATS.has(following);
+    if (CLOVES.has(token)) return previous === "garlic";
+    if (HERB_PARTS.has(token)) return HERBS.has(previous);
+    return false;
+  }
+
+  function optionTokens(option) {
+    let text = dropLeadingMeasure(split(option)).join(" ");
+    text = text.replace(APOSTROPHES, "").replace(PUNCTUATION, " ");
+    let tokens = split(text.replace(DROP, " "));
+    tokens = tokens.filter((_, i) => !isPartOrFormWord(tokens, i));
+    while (tokens.length && EDGE_WORDS.has(tokens[0])) tokens.shift();
+    while (tokens.length && EDGE_WORDS.has(tokens[tokens.length - 1])) tokens.pop();
+    return tokens;
+  }
+
+  // 截掉補充說明；有多個選項時取最後一個還有內容的
+  function nameTokens(segment) {
+    const text = dropLeadingMeasure(split(segment)).join(" ").split(CUT)[0];
+    const options = text.split(OR);
+    for (let k = options.length - 1; k >= 0; k -= 1) {
+      const tokens = optionTokens(options[k]);
+      if (tokens.length) return tokens;
+    }
+    return [];
+  }
+
+  function singular(word) {
+    if (UNCOUNTABLE.has(word) || word.endsWith("ss") || word.endsWith("us") || [...word].length <= 3) return word;
+    if (IRREGULAR_PLURALS.has(word)) return IRREGULAR_PLURALS.get(word);
+    if (word.endsWith("ies")) return word.slice(0, -3) + "y";
+    if (PLURAL_ES.some((s) => word.endsWith(s))) return word.slice(0, -2);
+    if (word.endsWith("s")) return word.slice(0, -1);
+    return word;
+  }
+
+  // 一行食材文字 → 正規化名稱（未套同義詞）；不是食材或選用食材時回傳 null
+  function normalizeLine(line) {
+    let text = strip(line.normalize("NFD").replace(COMBINING, "")).toLowerCase();
+    if (!text || text.endsWith(":") || text.startsWith("for the ")) return null;
+    for (const [pattern, replacement] of REWRITES) text = text.replace(pattern, replacement);
+    const label = LABEL.exec(text);
+    if (label) {
+      if (SKIPPED_LABELS.has(strip(label[1]))) return null;
+      text = label[2];
+    }
+    if (OPTIONAL.test(text.split(SEGMENTS)[0])) return null;
+    text = text.replace(PARENTHESES, " ").replace(TO_TASTE, " ");
+    for (const segment of text.split(SEGMENTS)) {
+      const tokens = nameTokens(segment);
+      if (tokens.length) {
+        const last = singular(tokens.pop());
+        return EQUIPMENT.has(last) ? null : [...tokens, last].join(" ");
+      }
+    }
+    return null;
+  }
+
+  const applySynonyms = (name, synonyms) => (synonyms ? synonyms.get(name) ?? name : name);
+
+  // 使用者輸入 → 食材清單：以逗號、分號、頓號或換行分隔，去重並保留順序
+  function parseUserInput(text) {
+    const items = [];
+    for (const part of text.split(USER_SEPARATORS)) {
+      const name = normalizeLine(part);
+      if (name !== null && !items.includes(name)) items.push(name);
+    }
+    return items;
+  }
+
+  // 同義詞表的列 [canonical, alias] → {名稱: 標準名}，標準名也對應到自己（同 load_synonyms）
+  function synonymMap(rows) {
+    const map = new Map(rows.map(([canonical, alias]) => [alias, canonical]));
+    for (const [canonical] of rows) if (!map.has(canonical)) map.set(canonical, canonical);
+    return map;
+  }
+
+  // 排序：score 高 → missing 少 → matched 多 → recipe_id 字典序小；同名只留一道（同 matcher.rank_recipes）
+  function rankRecipes(pantry, recipes, { synonyms = null, staples = new Set(), method = "jaccard", topK = 5 } = {}) {
+    if (topK <= 0) throw new RangeError("top_k 必須大於 0");
+    if (method !== "jaccard" && method !== "coverage") throw new RangeError(`未知的 method：${method}`);
+    const have = new Set();
+    for (const name of pantry) {
+      const canonical = applySynonyms(name, synonyms);
+      if (!staples.has(canonical)) have.add(canonical);
+    }
+    const results = [];
+    for (const recipe of recipes) {
+      const ingredients = [...new Set(recipe.ingredients.map((name) => applySynonyms(name, synonyms)))];
+      const needed = ingredients.filter((name) => !staples.has(name));
+      const matched = needed.filter((name) => have.has(name));
+      if (!matched.length) continue;
+      const missing = needed.filter((name) => !have.has(name));
+      const skipped = ingredients.filter((name) => staples.has(name));
+      const score =
+        method === "jaccard"
+          ? matched.length / (needed.length + have.size - matched.length)
+          : matched.length / needed.length;
+      results.push({ recipe, score, matched, missing, staples: skipped });
+    }
+    const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+    results.sort(
+      (a, b) =>
+        order(b.score, a.score) ||
+        a.missing.length - b.missing.length ||
+        b.matched.length - a.matched.length ||
+        order(a.recipe.id, b.recipe.id)
+    );
+    // 同名食譜只留排名最高的一道，再取前 topK 名（決策 0007）
+    const unique = [];
+    const seen = new Set();
+    for (const result of results) {
+      const key = titleKey(result.recipe.title);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(result);
+      if (unique.length === topK) break;
+    }
+    return unique;
+  }
+
+  // 判斷同名用的標題：轉小寫、連續空白視為一個（同 matcher._title_key）
+  const titleKey = (title) => split(title).join(" ").toLowerCase();
+
+  return { normalizeLine, parseUserInput, applySynonyms, synonymMap, rankRecipes, titleKey };
+})();
+// ===== 比對邏輯 結束 =====
+</script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const SYN = RF.synonymMap(SYNONYM_ROWS);
+  const STAPLE_SET = new Set(STAPLES);
+  const NONE = new Set();
+  const LABELS = { jaccard: "Jaccard 分數", coverage: "覆蓋率" };
+  const KEY = "recipe-finder-web:v1";
+  // DEMO 片段：和 wiki/demo-plan.md 的四段相同；按下後設定成該段的起始狀態
+  const DEMOS = {
+    demo1: { text: "pasta, tomatoes, garlic, basil, parmesan", syn: true, method: "jaccard",
+      hint: "每道食譜都列出「還缺」什麼，回家路上買得到就能決定。" },
+    demo2: { text: "2 cups chopped Tomatoes, 3 large EGGS, fresh basil leaves, 1/2 cup grated Parmesan", syn: true, method: "jaccard",
+      hint: "看上方「系統理解成」：數量、單位、大小寫、複數和處理方式都去掉了。" },
+    demo3: { text: "garbanzo beans, garlic, lemon, tahini", syn: false, method: "jaccard",
+      hint: "接著打開「使用同義詞表」：garbanzo bean 換成 chickpea，鷹嘴豆泥會進到前 5 名。" },
+    demo4: { text: "eggs, spinach, feta, onion", syn: true, method: "coverage",
+      hint: "接著切回 Jaccard：只要一樣食材的蛋料理不再霸榜。" },
+    demo5: { text: "green onions, eggs, rice, soy sauce", syn: false, method: "jaccard",
+      hint: "接著打開「使用同義詞表」：green onion 換成 scallion，Simple Fried Rice 升到第 1 名。" },
+    demo6: { text: "番茄、雞蛋、青蔥、醬油", syn: true, method: "jaccard",
+      hint: "中文會先對照成英文食材名稱，再用同一套規則比對；食譜名稱仍是英文。" },
+  };
+  let recipes = null;
+  let timer = 0;
+
+  // 和 Python 的 f"{score:.0%}" 相同：剛好是 .5 時取偶數
+  function pct(score) {
+    const p = score * 100;
+    let r = Math.round(p);
+    if (r - p === 0.5 && r % 2 === 1) r -= 1;
+    return r + "%";
+  }
+  // 中文輸入：先查中英對照表（ZH）換成英文食材名稱，再交給和 Python 版相同的 parseUserInput
+  const EN_ZH = new Map();
+  for (const [zh, en] of Object.entries(ZH)) if (!EN_ZH.has(en)) EN_ZH.set(en, zh);
+  const CJK = /[\u3400-\u9fff\uf900-\ufaff]/u;
+  const AMOUNT = /^(?:[\d０-９.\/½¼¾]+|[一二兩三四五六七八九十半]+)\s*(?:顆|個|片|公克|克|杯|大匙|小匙|茶匙|湯匙|匙|根|瓣|條|塊|盒|包|罐|把|支|隻|斤|g|kg|ml)\s*|^[\d０-９.\/½¼¾]+\s*/u;
+  const lookup = (w) => (Object.hasOwn(ZH, w) ? ZH[w] : null);
+  function translate(text) {
+    const lines = [], unknown = [];
+    for (const part of text.split(/[,;\n，；、]/u)) {
+      for (const piece of CJK.test(part) ? part.split(/\s+/u) : [part]) {
+        const w = piece.trim();
+        if (!w) continue;
+        if (!CJK.test(w)) { lines.push(w); continue; }
+        const en = lookup(w) ?? lookup(w.replace(AMOUNT, "").replace(/^(少許|適量|一些)|(少許|適量|一些)$/gu, ""));
+        if (en) lines.push(en); else unknown.push(w);
+      }
+    }
+    return { text: lines.join("\n"), unknown };
+  }
+  const chips = (names, cls) => names.map((n) => `<span class="chip ${cls}"><span>${esc(n)}</span>${EN_ZH.has(n) ? `<small>${esc(EN_ZH.get(n))}</small>` : ""}</span>`).join("");
+
+  function state() {
+    return {
+      text: $("pantry").value, syn: $("syn").checked, staples: $("staples").checked,
+      method: $("m-coverage").checked ? "coverage" : "jaccard", topK: +$("topk").value,
+    };
+  }
+  function apply(s) {
+    $("pantry").value = s.text ?? "";
+    $("syn").checked = s.syn !== false;
+    $("staples").checked = s.staples !== false;
+    $(s.method === "coverage" ? "m-coverage" : "m-jaccard").checked = true;
+    $("topk").value = s.topK || 5;
+    $("topk-out").textContent = $("topk").value;
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {}
+  }
+  function pressed(id) {
+    for (const key of Object.keys(DEMOS)) $(key).setAttribute("aria-pressed", String(key === id));
+  }
+
+  function render() {
+    if (!recipes) return;
+    const s = state();
+    save();
+    const zh = translate(s.text);
+    $("unknown").textContent = zh.unknown.length ? `看不懂：${zh.unknown.join("、")}（對照表沒有，試試英文）` : "";
+    const pantry = RF.parseUserInput(zh.text);
+    if (!pantry.length) {
+      $("understood").innerHTML = "";
+      $("mapped").textContent = "";
+      $("summary").textContent = "請先輸入至少一樣食材。";
+      $("results").innerHTML = "";
+      return;
+    }
+    const synonyms = s.syn ? SYN : null;
+    $("understood").innerHTML = "系統理解成：" + chips(pantry, "");
+    const mapped = pantry.filter((n) => synonyms && RF.applySynonyms(n, synonyms) !== n);
+    $("mapped").textContent = mapped.length
+      ? "同義詞換成：" + mapped.map((n) => `${n} → ${RF.applySynonyms(n, synonyms)}`).join("、")
+      : "";
+    const all = RF.rankRecipes(pantry, recipes, {
+      synonyms, staples: s.staples ? STAPLE_SET : NONE, method: s.method, topK: Infinity,
+    });
+    const shown = all.slice(0, s.topK);
+    $("summary").textContent = all.length
+      ? `${all.length.toLocaleString("en-US")} 道食譜用得上這些食材，以下是前 ${shown.length} 道。`
+      : "沒有找到用得上這些食材的食譜。";
+    const label = LABELS[s.method];
+    $("results").innerHTML = shown.map((r, i) => `
+<li class="card">
+<span class="rank" aria-hidden="true">${i + 1}</span>
+<div>
+<h3>${esc(r.recipe.title)}</h3>
+<div class="meter"><i style="width:${(r.score * 100).toFixed(2)}%"></i></div>
+<p class="score">${label} <b>${pct(r.score)}</b></p>
+<p class="row"><span class="tag">已有（${r.matched.length}）</span>${chips(r.matched, "have")}</p>
+<p class="row"><span class="tag">還缺（${r.missing.length}）</span>${r.missing.length ? chips(r.missing, "need") : '<span class="done">都有了，今晚就能做！</span>'}</p>
+${r.staples.length ? `<p class="row small">常備品（不計分）：${esc(r.staples.join(", "))}</p>` : ""}
+</div>
+</li>`).join("");
+  }
+  const later = () => { clearTimeout(timer); timer = setTimeout(render, 200); };
+
+  $("pantry").addEventListener("input", (e) => { if (!e.isComposing) { pressed(null); later(); } });
+  for (const id of ["syn", "staples", "m-jaccard", "m-coverage"]) $(id).addEventListener("change", render);
+  $("topk").addEventListener("input", () => { $("topk-out").textContent = $("topk").value; render(); });
+  for (const [id, demo] of Object.entries(DEMOS)) {
+    $(id).addEventListener("click", () => {
+      apply({ text: demo.text, syn: demo.syn, staples: true, method: demo.method, topK: 5 });
+      $("hint").textContent = demo.hint;
+      pressed(id);
+      render();
+    });
+  }
+
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (saved && typeof saved === "object") apply(saved);
+  else {
+    apply({ ...DEMOS.demo1, staples: true, topK: 5 });
+    $("hint").textContent = "範例：DEMO 片段 ①。" + DEMOS.demo1.hint;
+    pressed("demo1");
+  }
+
+  async function load() {
+    const res = await fetch("recipes.json");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    let text;
+    if (res.body && res.body.getReader) {
+      const reader = res.body.getReader();
+      const parts = [];
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value);
+        got += value.length;
+        $("prog").style.width = Math.min(100, (got / RECIPES_BYTES) * 100).toFixed(1) + "%";
+      }
+      const bytes = new Uint8Array(got);
+      let at = 0;
+      for (const part of parts) { bytes.set(part, at); at += part.length; }
+      text = new TextDecoder().decode(bytes);
+    } else text = await res.text();
+    return JSON.parse(text).map(([id, title, ingredients]) => ({ id, title, ingredients }));
+  }
+  load().then((list) => {
+    recipes = list;
+    $("status").hidden = true;
+    render();
+  }).catch((err) => {
+    $("status").textContent = `食譜資料載入失敗（${err.message}），請重新整理頁面。`;
+  });
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

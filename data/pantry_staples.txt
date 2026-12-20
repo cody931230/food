@@ -1,0 +1,13 @@
+# 常備品：預設視為使用者已有，不列入缺少清單、也不參與計分（決策 0005；wiki/concepts/match-scoring.md）
+# 一行一個，寫正規化後的名稱（tests/test_normalize.py 會檢查）；# 之後是註解
+# kosher salt、fine sea salt 等經正規化後會變成 salt、sea salt（修飾詞，決策 0006）
+salt
+sea salt
+black pepper
+pepper
+water
+# 一行寫兩種的鹽與胡椒（正規化不拆開，見待決問題 Q5）
+salt and pepper
+salt and black pepper
+sea salt and black pepper
+sea salt and pepper
